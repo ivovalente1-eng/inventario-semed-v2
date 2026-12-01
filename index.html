@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Inventário TI • SEMED Santa Bárbara do Pará</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- SheetJS (Exportação Excel .xlsx real) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .btn-press:active { transform: scale(0.97); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-24">
+
+  <!-- Cabeçalho Fixo -->
+  <header class="bg-sky-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/15 p-2 rounded-lg">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg leading-tight">Inventário TI • SEMED</h1>
+            <span id="statusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40">
+              Conectando...
+            </span>
+          </div>
+          <p class="text-xs text-sky-100">Santa Bárbara do Pará - PA • Nuvem V2</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="sincronizarTudo(true)" title="Sincronizar Agora" class="bg-sky-600 hover:bg-sky-500 p-2 rounded-lg border border-sky-400/30 btn-press">
+          <svg id="syncIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+        </button>
+        <button onclick="abrirModalExportar()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm px-3 py-2 rounded-lg shadow flex items-center gap-1.5 btn-press">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span>Excel</span>
+        </button>
+        <button onclick="abrirModalConfig()" title="Configurações" class="bg-sky-800 hover:bg-sky-900 p-2 rounded-lg btn-press">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Resumo Geral -->
+    <div class="bg-sky-800/80 border-t border-sky-600/40">
+      <div class="max-w-4xl mx-auto px-4 py-1.5 flex items-center justify-between text-xs">
+        <div class="flex items-center gap-4 font-medium">
+          <span><strong id="totalEscolas">0</strong> Escolas</span>
+          <span><strong id="totalItensGeral">0</strong> Itens Gerais</span>
+          <span id="filaOfflineInfo" class="hidden text-amber-300 font-semibold">⏳ 0 pendentes</span>
+        </div>
+        <div class="flex items-center gap-3 font-semibold">
+          <span class="text-emerald-300">✔ <span id="resumoBom">0</span></span>
+          <span class="text-amber-300">⚠ <span id="resumoDefeito">0</span></span>
+          <span class="text-rose-300">✖ <span id="resumoSucata">0</span></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- 1. Unidade Escolar -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-700 flex items-center gap-1.5">
+          <span>1. Unidade Escolar</span>
+        </h2>
+        <button onclick="abrirModalNovaEscola()" class="text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-3 py-1.5 rounded-lg btn-press">
+          + Nova Escola
+        </button>
+      </div>
+
+      <select id="selectEscola" onchange="selecionarEscola(this.value)" class="w-full p-3 bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <option value="">-- Selecione ou cadastre uma escola --</option>
+      </select>
+
+      <div id="infoEscolaAtual" class="hidden mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span id="detalheEscolaTexto"></span>
+        <div class="flex gap-2">
+          <span class="bg-slate-100 px-2.5 py-1 rounded font-semibold text-slate-700">Total na escola: <strong id="escolaTotal">0</strong></span>
+          <span class="bg-emerald-50 px-2.5 py-1 rounded font-semibold text-emerald-700">Bom: <strong id="escolaBom">0</strong></span>
+          <span class="bg-amber-50 px-2.5 py-1 rounded font-semibold text-amber-700">Defeito: <strong id="escolaDefeito">0</strong></span>
+          <span class="bg-rose-50 px-2.5 py-1 rounded font-semibold text-rose-700">Sucata: <strong id="escolaSucata">0</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Área de Lançamento (Aparece ao selecionar uma escola) -->
+    <div id="areaLancamento" class="hidden space-y-4">
+
+      <!-- 2. Ambiente / Sala -->
+      <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-700 mb-2">2. Ambiente / Sala</h2>
+        <div class="flex flex-wrap gap-1.5 mb-2.5">
+          <button type="button" onclick="definirSala('Sala de Informática')" class="sala-chip text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-medium">Sala de Informática</button>
+          <button type="button" onclick="definirSala('Secretaria')" class="sala-chip text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-medium">Secretaria</button>
+          <button type="button" onclick="definirSala('Diretoria')" class="sala-chip text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-medium">Diretoria</button>
+          <button type="button" onclick="definirSala('Coordenação Pedagógica')" class="sala-chip text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-medium">Coord. Pedagógica</button>
+          <button type="button" onclick="definirSala('Sala dos Professores')" class="sala-chip text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-medium">Sala Professores</button>
+          <button type="button" onclick="definirSala('Biblioteca')" class="sala-chip text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-medium">Biblioteca</button>
+        </div>
+        <input type="text" id="inputSala" placeholder="Digite ou escolha o ambiente (ex: Sala 01, Almoxarifado...)" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500" />
+      </section>
+
+      <!-- 3. Selecionar Equipamento e Estado -->
+      <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-700 mb-3">3. Equipamento e Conservação</h2>
+
+        <!-- Botões Rápidos de Equipamento -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3" id="gridEquipamentos">
+          <button type="button" onclick="selecionarEquip('CPU / Gabinete', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">🖥️ CPU / Gabinete</button>
+          <button type="button" onclick="selecionarEquip('Monitor', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">🖵 Monitor</button>
+          <button type="button" onclick="selecionarEquip('Notebook', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">💻 Notebook</button>
+          <button type="button" onclick="selecionarEquip('Teclado', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">⌨️ Teclado</button>
+          <button type="button" onclick="selecionarEquip('Mouse', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">🖱️ Mouse</button>
+          <button type="button" onclick="selecionarEquip('Nobreak / Estabilizador', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">🔋 Nobreak / Estab.</button>
+          <button type="button" onclick="selecionarEquip('Impressora / Multifuncional', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">🖨️ Impressora</button>
+          <button type="button" onclick="selecionarEquip('Roteador / Switch / AP', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">📡 Roteador / Rede</button>
+          <button type="button" onclick="selecionarEquip('Projetor / Datashow', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">📽️ Projetor</button>
+          <button type="button" onclick="selecionarEquip('Caixa de Som / Áudio', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">🔊 Caixa de Som</button>
+          <button type="button" onclick="selecionarEquip('Filtro de Linha / Extensão', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">🔌 Filtro / Extensão</button>
+          <button type="button" onclick="selecionarEquip('Outro Periférico', this)" class="equip-btn p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-left hover:border-sky-400">📦 Outro Item</button>
+        </div>
+
+        <input type="text" id="inputEquipamento" placeholder="Nome do equipamento selecionado ou digite outro..." class="w-full p-2.5 mb-3 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500" />
+
+        <!-- Estado de Conservação -->
+        <label class="block text-xs font-bold text-slate-600 mb-1.5">Estado de Conservação:</label>
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <button type="button" onclick="selecionarEstado('Bom')" id="btnEstadoBom" class="estado-btn py-2.5 px-3 rounded-lg border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-xs sm:text-sm">
+            ✔ Bom
+          </button>
+          <button type="button" onclick="selecionarEstado('Defeito')" id="btnEstadoDefeito" class="estado-btn py-2.5 px-3 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm">
+            ⚠ Defeito
+          </button>
+          <button type="button" onclick="selecionarEstado('Sucata')" id="btnEstadoSucata" class="estado-btn py-2.5 px-3 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm">
+            ✖ Sucata
+          </button>
+        </div>
+
+        <!-- Quantidade, Tombamento e Observação -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Quantidade</label>
+            <div class="flex items-center">
+              <button type="button" onclick="alterarQtd(-1)" class="px-3 py-2 bg-slate-200 rounded-l-lg font-bold text-slate-700">-</button>
+              <input type="number" id="inputQtd" value="1" min="1" class="w-full text-center py-2 border-y border-slate-300 font-bold text-sm" />
+              <button type="button" onclick="alterarQtd(1)" class="px-3 py-2 bg-slate-200 rounded-r-lg font-bold text-slate-700">+</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Tombamento / Série (Opcional)</label>
+            <input type="text" id="inputTombamento" placeholder="Ex: 004512" class="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Observação (Opcional)</label>
+            <input type="text" id="inputObs" placeholder="Ex: Sem fonte, tela quebrada..." class="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+
+        <button type="button" onclick="adicionarItem()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3.5 rounded-xl shadow-md text-sm sm:text-base btn-press flex items-center justify-center gap-2">
+          <span>+ Registrar Equipamento no Inventário</span>
+        </button>
+      </section>
+
+      <!-- 4. Lista de Itens da Escola Selecionada -->
+      <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-700">4. Itens Levantados nesta Escola</h2>
+          <input type="text" id="filtroLista" onkeyup="renderizarListaItens()" placeholder="Filtrar sala ou item..." class="text-xs p-2 border border-slate-200 rounded-lg bg-slate-50 w-44 sm:w-56" />
+        </div>
+
+        <div id="listaItensContainer" class="divide-y divide-slate-100">
+          <p class="text-sm text-slate-400 text-center py-6">Nenhum item registrado para esta escola ainda.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Estado Vazio Inicial -->
+    <div id="estadoVazioInicial" class="bg-white rounded-xl shadow-sm border border-slate-200 p-8 text-center">
+      <div class="w-12 h-12 bg-sky-50 text-sky-600 rounded-full flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z" />
+        </svg>
+      </div>
+      <h3 class="font-bold text-slate-800 mb-1">Nenhuma escola selecionada</h3>
+      <p class="text-xs text-slate-500 max-w-md mx-auto mb-4">Escolha uma unidade escolar na lista acima ou cadastre uma nova para iniciar o levantamento sincronizado na nuvem.</p>
+      <button onclick="abrirModalNovaEscola()" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm px-5 py-2.5 rounded-lg shadow btn-press">
+        + Cadastrar Nova Escola
+      </button>
+    </div>
+
+  </main>
+
+  <!-- MODAL: Nova Escola -->
+  <div id="modalNovaEscola" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-bold text-base text-slate-800">Cadastrar Unidade Escolar</h3>
+        <button onclick="fecharModais()" class="text-slate-400 hover:text-slate-600 font-bold text-lg">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Nome da Escola *</label>
+          <input type="text" id="novaEscolaNome" placeholder="Ex: E.M.E.I.F. Antônio..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Comunidade / Bairro</label>
+          <input type="text" id="novaEscolaComunidade" placeholder="Ex: Sede, Maurícia, Colônia Chicano..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Diretor(a)</label>
+            <input type="text" id="novaEscolaDiretor" placeholder="Nome do gestor" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Código INEP</label>
+            <input type="text" id="novaEscolaInep" placeholder="Opcional" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <button onclick="salvarNovaEscola()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 rounded-xl mt-2 btn-press">
+          Salvar Escola
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Exportar Excel / CSV -->
+  <div id="modalExportar" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-base text-slate-800">Exportar Relatório SEMED</h3>
+        <button onclick="fecharModais()" class="text-slate-400 hover:text-slate-600 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4">Gera a planilha consolidada diretamente do banco de dados com todas as escolas e equipamentos levantados.</p>
+      <div class="space-y-2.5">
+        <button onclick="exportarPlanilha('xlsx', 'todas')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-between btn-press">
+          <span>📊 Baixar Excel Completo (.XLSX) — Todas Escolas</span>
+          <span>↓</span>
+        </button>
+        <button id="btnExportarEscolaAtual" onclick="exportarPlanilha('xlsx', 'atual')" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-between btn-press">
+          <span>🏫 Baixar Excel (.XLSX) — Apenas Escola Atual</span>
+          <span>↓</span>
+        </button>
+        <button onclick="exportarPlanilha('csv', 'todas')" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 px-4 rounded-xl text-xs flex items-center justify-between btn-press">
+          <span>📄 Baixar CSV Universal (.CSV)</span>
+          <span>↓</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Configurações e Técnico -->
+  <div id="modalConfig" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-base text-slate-800">Configurações & Sincronização</h3>
+        <button onclick="fecharModais()" class="text-slate-400 hover:text-slate-600 font-bold text-lg">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Técnico Responsável pelo Levantamento</label>
+          <input type="text" id="inputTecnico" onchange="salvarTecnico(this.value)" placeholder="Seu nome (ex: Ivo Valente)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
+          <p><strong>Status Nuvem:</strong> <span id="configStatusNuvem">Verificando...</span></p>
+          <p><strong>Itens na fila offline:</strong> <span id="configFilaQtd">0</span></p>
+        </div>
+        <button onclick="exportarBackupJson()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 rounded-lg text-xs">
+          💾 Baixar Cópia de Segurança Local (.JSON)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg z-50"></div>
+
+  <script>
+    // ==========================================
+    // CONFIGURAÇÃO DO SUPABASE (JÁ PREENCHIDA)
+    // ==========================================
+    const SUPABASE_URL = 'https://pvggblgmxerxeiyztcvs.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_mYH6MoZmlEXShULQNQAA8w_MwYf80qt';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Estado da Aplicação
+    let escolas = JSON.parse(localStorage.getItem('semed_v2_escolas') || '[]');
+    let inventario = JSON.parse(localStorage.getItem('semed_v2_inventario') || '[]');
+    let filaOffline = JSON.parse(localStorage.getItem('semed_v2_fila') || '[]');
+    let escolaSelecionadaId = localStorage.getItem('semed_v2_escola_atual') || '';
+    let estadoSelecionado = 'Bom';
+    let tecnicoResponsavel = localStorage.getItem('semed_v2_tecnico') || 'Ivo Valente';
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('inputTecnico').value = tecnicoResponsavel;
+      registrarServiceWorker();
+      atualizarInterface();
+      sincronizarTudo(false);
+
+      window.addEventListener('online', () => {
+        mostrarToast('Internet restabelecida! Sincronizando...');
+        sincronizarTudo(false);
+      });
+      window.addEventListener('offline', () => atualizarBadgeStatus(false));
+    });
+
+    function registrarServiceWorker() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    }
+
+    function mostrarToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    function atualizarBadgeStatus(online) {
+      const badge = document.getElementById('statusBadge');
+      const cfg = document.getElementById('configStatusNuvem');
+      if (online) {
+        badge.textContent = '☁ Nuvem OK';
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-100 border border-emerald-300/40';
+        if (cfg) cfg.textContent = 'Conectado ao Supabase';
+      } else {
+        badge.textContent = '⚡ Modo Offline';
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-100 border border-amber-300/40';
+        if (cfg) cfg.textContent = 'Sem internet (salvando no aparelho)';
+      }
+    }
+
+    // Sincronização Bidirecional (Envia fila offline + Baixa dados atualizados)
+    async function sincronizarTudo(manual = false) {
+      const icon = document.getElementById('syncIcon');
+      if (icon) icon.classList.add('animate-spin');
+
+      if (!navigator.onLine) {
+        atualizarBadgeStatus(false);
+        if (icon) icon.classList.remove('animate-spin');
+        if (manual) mostrarToast('Sem internet no momento. Dados salvos localmente.');
+        return;
+      }
+
+      try {
+        // 1. Processa fila offline pendente
+        if (filaOffline.length > 0) {
+          const novaFila = [];
+          for (const acao of filaOffline) {
+            if (acao.tipo === 'insert_escola') {
+              const { error } = await supabaseClient.from('escolas').upsert(acao.dados);
+              if (error) novaFila.push(acao);
+            } else if (acao.tipo === 'insert_item') {
+              const { error } = await supabaseClient.from('inventario').upsert(acao.dados);
+              if (error) novaFila.push(acao);
+            } else if (acao.tipo === 'delete_item') {
+              const { error } = await supabaseClient.from('inventario').delete().eq('id', acao.id);
+              if (error) novaFila.push(acao);
+            }
+          }
+          filaOffline = novaFila;
+          localStorage.setItem('semed_v2_fila', JSON.stringify(filaOffline));
+        }
+
+        // 2. Busca dados atualizados do Supabase
+        const [resEscolas, resItens] = await Promise.all([
+          supabaseClient.from('escolas').select('*').order('nome', { ascending: true }),
+          supabaseClient.from('inventario').select('*').order('criado_em', { ascending: false })
+        ]);
+
+        if (!resEscolas.error && resEscolas.data) {
+          escolas = resEscolas.data;
+          localStorage.setItem('semed_v2_escolas', JSON.stringify(escolas));
+        }
+        if (!resItens.error && resItens.data) {
+          inventario = resItens.data;
+          localStorage.setItem('semed_v2_inventario', JSON.stringify(inventario));
+        }
+
+        atualizarBadgeStatus(true);
+        atualizarInterface();
+        if (manual) mostrarToast('Sincronizado com a nuvem!');
+      } catch (e) {
+        atualizarBadgeStatus(false);
+        if (manual) mostrarToast('Falha ao conectar. Trabalhando offline.');
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    function gerarUUID() {
+      return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+    }
+
+    // Escolas
+    function abrirModalNovaEscola() {
+      document.getElementById('modalNovaEscola').classList.remove('hidden');
+      document.getElementById('novaEscolaNome').focus();
+    }
+
+    async function salvarNovaEscola() {
+      const nome = document.getElementById('novaEscolaNome').value.trim();
+      if (!nome) return alert('Informe o nome da escola.');
+
+      const novaEscola = {
+        id: gerarUUID(),
+        nome: nome.toUpperCase(),
+        comunidade: document.getElementById('novaEscolaComunidade').value.trim(),
+        diretor: document.getElementById('novaEscolaDiretor').value.trim(),
+        inep: document.getElementById('novaEscolaInep').value.trim(),
+        criado_em: new Date().toISOString()
+      };
+
+      escolas.push(novaEscola);
+      escolas.sort((a, b) => a.nome.localeCompare(b.nome));
+      localStorage.setItem('semed_v2_escolas', JSON.stringify(escolas));
+
+      escolaSelecionadaId = novaEscola.id;
+      localStorage.setItem('semed_v2_escola_atual', escolaSelecionadaId);
+
+      // Limpa campos e fecha modal
+      document.getElementById('novaEscolaNome').value = '';
+      document.getElementById('novaEscolaComunidade').value = '';
+      document.getElementById('novaEscolaDiretor').value = '';
+      document.getElementById('novaEscolaInep').value = '';
+      fecharModais();
+      atualizarInterface();
+
+      // Envia para Supabase ou fila offline
+      if (navigator.onLine) {
+        const { error } = await supabaseClient.from('escolas').insert(novaEscola);
+        if (error) enfileirarOffline({ tipo: 'insert_escola', dados: novaEscola });
+        else mostrarToast('Escola salva na nuvem!');
+      } else {
+        enfileirarOffline({ tipo: 'insert_escola', dados: novaEscola });
+        mostrarToast('Escola salva offline (será enviada quando houver internet).');
+      }
+    }
+
+    function selecionarEscola(id) {
+      escolaSelecionadaId = id;
+      localStorage.setItem('semed_v2_escola_atual', id);
+      atualizarInterface();
+    }
+
+    // Controles do Formulário de Item
+    function definirSala(nomeSala) {
+      document.getElementById('inputSala').value = nomeSala;
+    }
+
+    function selecionarEquip(nome, btn) {
+      document.getElementById('inputEquipamento').value = nome;
+      document.querySelectorAll('.equip-btn').forEach(b => b.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-800'));
+      btn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-800');
+    }
+
+    function selecionarEstado(estado) {
+      estadoSelecionado = estado;
+      const estilos = {
+        Bom: ['border-2', 'border-emerald-500', 'bg-emerald-50', 'text-emerald-800'],
+        Defeito: ['border-2', 'border-amber-500', 'bg-amber-50', 'text-amber-800'],
+        Sucata: ['border-2', 'border-rose-500', 'bg-rose-50', 'text-rose-800']
+      };
+      ['Bom', 'Defeito', 'Sucata'].forEach(st => {
+        const el = document.getElementById('btnEstado' + st);
+        el.className = 'estado-btn py-2.5 px-3 rounded-lg font-bold text-xs sm:text-sm ' +
+          (st === estado ? estilos[st].join(' ') : 'border border-slate-200 bg-slate-50 text-slate-700');
+      });
+    }
+
+    function alterarQtd(delta) {
+      const input = document.getElementById('inputQtd');
+      const novo = Math.max(1, (parseInt(input.value) || 1) + delta);
+      input.value = novo;
+    }
+
+    async function adicionarItem() {
+      if (!escolaSelecionadaId) return alert('Selecione uma escola primeiro.');
+      const sala = document.getElementById('inputSala').value.trim();
+      const equipamento = document.getElementById('inputEquipamento').value.trim();
+      const quantidade = Math.max(1, parseInt(document.getElementById('inputQtd').value) || 1);
+      const tombamento = document.getElementById('inputTombamento').value.trim();
+      const observacao = document.getElementById('inputObs').value.trim();
+
+      if (!sala) return alert('Informe o ambiente ou sala.');
+      if (!equipamento) return alert('Selecione ou digite o equipamento.');
+
+      const novoItem = {
+        id: gerarUUID(),
+        escola_id: escolaSelecionadaId,
+        sala,
+        equipamento,
+        estado: estadoSelecionado,
+        quantidade,
+        tombamento,
+        observacao,
+        tecnico: tecnicoResponsavel,
+        criado_em: new Date().toISOString()
+      };
+
+      inventario.unshift(novoItem);
+      localStorage.setItem('semed_v2_inventario', JSON.stringify(inventario));
+
+      // Reseta apenas campos específicos mantendo sala e escola para agilizar
+      document.getElementById('inputQtd').value = '1';
+      document.getElementById('inputTombamento').value = '';
+      document.getElementById('inputObs').value = '';
+      atualizarInterface();
+
+      if (navigator.onLine) {
+        const { error } = await supabaseClient.from('inventario').insert(novoItem);
+        if (error) {
+          enfileirarOffline({ tipo: 'insert_item', dados: novoItem });
+          mostrarToast('Salvo offline (aguardando sincronização).');
+        } else {
+          mostrarToast('✔ Registrado na nuvem!');
+        }
+      } else {
+        enfileirarOffline({ tipo: 'insert_item', dados: novoItem });
+        mostrarToast('⚡ Salvo offline no aparelho!');
+      }
+    }
+
+    async function excluirItem(id) {
+      if (!confirm('Remover este registro do inventário?')) return;
+      inventario = inventario.filter(i => i.id !== id);
+      localStorage.setItem('semed_v2_inventario', JSON.stringify(inventario));
+      atualizarInterface();
+
+      if (navigator.onLine) {
+        const { error } = await supabaseClient.from('inventario').delete().eq('id', id);
+        if (error) enfileirarOffline({ tipo: 'delete_item', id });
+        else mostrarToast('Item removido.');
+      } else {
+        enfileirarOffline({ tipo: 'delete_item', id });
+        mostrarToast('Item removido localmente.');
+      }
+    }
+
+    function enfileirarOffline(acao) {
+      filaOffline.push(acao);
+      localStorage.setItem('semed_v2_fila', JSON.stringify(filaOffline));
+      atualizarInterface();
+    }
+
+    // Atualização da Interface
+    function atualizarInterface() {
+      // Select de Escolas
+      const select = document.getElementById('selectEscola');
+      select.innerHTML = '<option value="">-- Selecione ou cadastre uma escola --</option>' +
+        escolas.map(e => `<option value="${e.id}" ${e.id === escolaSelecionadaId ? 'selected' : ''}>${e.nome}${e.comunidade ? ' (' + e.comunidade + ')' : ''}</option>`).join('');
+
+      // Totais Gerais
+      let totalGeral = 0, bomGeral = 0, defGeral = 0, sucGeral = 0;
+      inventario.forEach(item => {
+        const q = Number(item.quantidade) || 1;
+        totalGeral += q;
+        if (item.estado === 'Bom') bomGeral += q;
+        else if (item.estado === 'Defeito') defGeral += q;
+        else if (item.estado === 'Sucata') sucGeral += q;
+      });
+
+      document.getElementById('totalEscolas').textContent = escolas.length;
+      document.getElementById('totalItensGeral').textContent = totalGeral;
+      document.getElementById('resumoBom').textContent = bomGeral;
+      document.getElementById('resumoDefeito').textContent = defGeral;
+      document.getElementById('resumoSucata').textContent = sucGeral;
+
+      // Fila Offline
+      const filaEl = document.getElementById('filaOfflineInfo');
+      const cfgFila = document.getElementById('configFilaQtd');
+      if (cfgFila) cfgFila.textContent = filaOffline.length;
+      if (filaOffline.length > 0) {
+        filaEl.textContent = `⏳ ${filaOffline.length} pendente(s)`;
+        filaEl.classList.remove('hidden');
+      } else {
+        filaEl.classList.add('hidden');
+      }
+
+      // Escola Selecionada
+      const escolaAtual = escolas.find(e => e.id === escolaSelecionadaId);
+      if (escolaAtual) {
+        document.getElementById('estadoVazioInicial').classList.add('hidden');
+        document.getElementById('areaLancamento').classList.remove('hidden');
+        document.getElementById('infoEscolaAtual').classList.remove('hidden');
+
+        const detalhes = [
+          escolaAtual.comunidade ? `Local: ${escolaAtual.comunidade}` : '',
+          escolaAtual.diretor ? `Dir.: ${escolaAtual.diretor}` : '',
+          escolaAtual.inep ? `INEP: ${escolaAtual.inep}` : ''
+        ].filter(Boolean).join(' • ');
+        document.getElementById('detalheEscolaTexto').textContent = detalhes || 'Unidade Escolar Cadastrada';
+
+        const itensEscola = inventario.filter(i => i.escola_id === escolaSelecionadaId);
+        let eTot = 0, eBom = 0, eDef = 0, eSuc = 0;
+        itensEscola.forEach(i => {
+          const q = Number(i.quantidade) || 1;
+          eTot += q;
+          if (i.estado === 'Bom') eBom += q;
+          else if (i.estado === 'Defeito') eDef += q;
+          else if (i.estado === 'Sucata') eSuc += q;
+        });
+        document.getElementById('escolaTotal').textContent = eTot;
+        document.getElementById('escolaBom').textContent = eBom;
+        document.getElementById('escolaDefeito').textContent = eDef;
+        document.getElementById('escolaSucata').textContent = eSuc;
+
+        renderizarListaItens();
+      } else {
+        document.getElementById('estadoVazioInicial').classList.remove('hidden');
+        document.getElementById('areaLancamento').classList.add('hidden');
+        document.getElementById('infoEscolaAtual').classList.add('hidden');
+      }
+    }
+
+    function renderizarListaItens() {
+      const container = document.getElementById('listaItensContainer');
+      const termo = (document.getElementById('filtroLista').value || '').toLowerCase();
+      const itens = inventario.filter(i =>
+        i.escola_id === escolaSelecionadaId &&
+        (i.sala.toLowerCase().includes(termo) || i.equipamento.toLowerCase().includes(termo) || (i.tombamento || '').toLowerCase().includes(termo))
+      );
+
+      if (itens.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 text-center py-6">Nenhum equipamento encontrado para esta escola.</p>';
+        return;
+      }
+
+      const badgeCores = {
+        Bom: 'bg-emerald-100 text-emerald-800',
+        Defeito: 'bg-amber-100 text-amber-800',
+        Sucata: 'bg-rose-100 text-rose-800'
+      };
+
+      container.innerHTML = itens.map(item => `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-sm text-slate-800">${item.quantidade}x ${item.equipamento}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeCores[item.estado] || 'bg-slate-100'}">${item.estado}</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              📍 <strong>${item.sala}</strong>
+              ${item.tombamento ? ` • Tomb.: ${item.tombamento}` : ''}
+              ${item.observacao ? ` • Obs.: ${item.observacao}` : ''}
+            </p>
+          </div>
+          <button onclick="excluirItem('${item.id}')" title="Excluir" class="text-slate-400 hover:text-rose-600 p-2">
+            🗑️
+          </button>
+        </div>
+      `).join('');
+    }
+
+    // Exportação Excel (.XLSX) e CSV
+    function abrirModalExportar() {
+      document.getElementById('btnExportarEscolaAtual').style.display = escolaSelecionadaId ? 'flex' : 'none';
+      document.getElementById('modalExportar').classList.remove('hidden');
+    }
+
+    function exportarPlanilha(formato, escopo) {
+      const listaBase = escopo === 'atual' && escolaSelecionadaId
+        ? inventario.filter(i => i.escola_id === escolaSelecionadaId)
+        : inventario;
+
+      if (listaBase.length === 0) {
+        return alert('Não há itens registrados para exportar.');
+      }
+
+      const mapaEscolas = Object.fromEntries(escolas.map(e => [e.id, e]));
+      const linhas = listaBase.map(item => {
+        const esc = mapaEscolas[item.escola_id] || {};
+        return {
+          'Unidade Escolar': esc.nome || 'Não identificada',
+          'Comunidade / Bairro': esc.comunidade || '',
+          'INEP': esc.inep || '',
+          'Diretor(a)': esc.diretor || '',
+          'Ambiente / Sala': item.sala,
+          'Equipamento / Periférico': item.equipamento,
+          'Quantidade': Number(item.quantidade) || 1,
+          'Estado de Conservação': item.estado,
+          'Tombamento / Série': item.tombamento || '',
+          'Observação': item.observacao || '',
+          'Técnico Responsável': item.tecnico || tecnicoResponsavel,
+          'Data do Registro': new Date(item.criado_em).toLocaleDateString('pt-BR')
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(linhas);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Inventario_TI_SEMED');
+
+      const dataHoje = new Date().toISOString().slice(0, 10);
+      const nomeArquivo = escopo === 'atual'
+        ? `Inventario_SEMED_Escola_${dataHoje}.${formato}`
+        : `Inventario_TI_SEMED_SBP_Completo_${dataHoje}.${formato}`;
+
+      XLSX.writeFile(wb, nomeArquivo);
+      fecharModais();
+      mostrarToast(`Planilha ${formato.toUpperCase()} gerada!`);
+    }
+
+    // Configurações e Backup Manual
+    function abrirModalConfig() {
+      document.getElementById('modalConfig').classList.remove('hidden');
+    }
+
+    function salvarTecnico(nome) {
+      tecnicoResponsavel = nome.trim();
+      localStorage.setItem('semed_v2_tecnico', tecnicoResponsavel);
+      mostrarToast('Nome do técnico salvo.');
+    }
+
+    function exportarBackupJson() {
+      const blob = new Blob([JSON.stringify({ escolas, inventario }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_Nuvem_SEMED_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function fecharModais() {
+      ['modalNovaEscola', 'modalExportar', 'modalConfig'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+  </script>
+</body>
+</html>
